@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block title %}Machines — WashAlert{% endblock %}
+{% block page_title %}Machine Monitoring{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+  <h4><i class="bi bi-gear me-2 text-primary"></i>Machine Monitoring</h4>
+  {% if session.role in ['admin','staff'] %}
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addMachineModal">
+    <i class="bi bi-plus-lg me-1"></i> Add Machine
+  </button>
+  {% endif %}
+</div>
+
+<!-- Status summary -->
+<div class="row g-3 mb-4">
+  {% set statuses = [('available','success','check-circle','Available'),('in_use','primary','arrow-repeat','In Use'),('maintenance','warning','wrench','Maintenance'),('offline','danger','x-circle','Offline')] %}
+  {% for s, color, icon, label in statuses %}
+  <div class="col-6 col-md-3">
+    <div class="card stat-card">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="stat-icon" style="background:var(--bs-{{ color }}-bg, #e9ecef)">
+          <i class="bi bi-{{ icon }} text-{{ color }} fs-5"></i>
+        </div>
+        <div>
+          <div class="fs-5 fw-bold">{{ machines | selectattr('status','equalto',s) | list | length }}</div>
+          <div class="text-muted" style="font-size:0.78rem">{{ label }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-header bg-white py-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h6 class="mb-0 fw-semibold">All Machines</h6>
+      <input type="text" class="form-control form-control-sm w-auto" id="machineSearch" placeholder="Search machines…">
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="machineTable">
+        <thead class="table-light">
+          <tr><th>Code</th><th>Type</th><th>Branch</th><th>Capacity</th><th>Status</th><th>Last Maintenance</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for m in machines %}
+          <tr>
+            <td><code>{{ m.machine_code }}</code></td>
+            <td><i class="bi bi-{{ 'droplet' if m.machine_type=='washer' else 'wind' }} me-1"></i>{{ m.machine_type.title() }}</td>
+            <td>{{ m.branch_name or '—' }}</td>
+            <td>{{ m.capacity_kg }} kg</td>
+            <td><span class="badge status-{{ m.status }}">{{ m.status.replace('_',' ').title() }}</span></td>
+            <td>{{ m.last_maintenance or '—' }}</td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('machine_qr', mid=m.id) }}" class="btn btn-sm btn-outline-secondary" title="QR Code"><i class="bi bi-qr-code"></i></a>
+                {% if session.role in ['admin','staff'] %}
+                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editMachineModal{{ m.id }}" title="Edit"><i class="bi bi-pencil"></i></button>
+                {% endif %}
+                {% if session.role == 'admin' %}
+                <form method="POST" action="{{ url_for('delete_machine', mid=m.id) }}" onsubmit="return confirm('Delete this machine?')">
+                  <button class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+
+          <!-- Edit Modal -->
+          <div class="modal fade" id="editMachineModal{{ m.id }}" tabindex="-1">
+            <div class="modal-dialog"><div class="modal-content">
+              <div class="modal-header"><h5 class="modal-title">Edit Machine — {{ m.machine_code }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+              <form method="POST" action="{{ url_for('edit_machine', mid=m.id) }}">
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label class="form-label">Branch</label>
+                    <select name="branch_id" class="form-select" required>
+                      {% for b in branches %}<option value="{{ b.id }}" {% if b.id==m.branch_id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Capacity (kg)</label>
+                    <input type="number" name="capacity_kg" class="form-control" value="{{ m.capacity_kg }}" step="0.5" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                      {% for s in ['available','in_use','maintenance','offline'] %}
+                      <option value="{{ s }}" {% if s==m.status %}selected{% endif %}>{{ s.replace('_',' ').title() }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Last Maintenance</label>
+                    <input type="date" name="last_maintenance" class="form-control" value="{{ m.last_maintenance or '' }}">
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+              </form>
+            </div></div>
+          </div>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No machines found</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add Machine Modal -->
+<div class="modal fade" id="addMachineModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Add New Machine</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <form method="POST" action="{{ url_for('add_machine') }}">
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Machine Code</label>
+          <input type="text" name="machine_code" class="form-control" placeholder="WA-W005" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Type</label>
+          <select name="machine_type" class="form-select" required>
+            <option value="washer">Washer</option>
+            <option value="dryer">Dryer</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Branch</label>
+          <select name="branch_id" class="form-select" required>
+            {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Capacity (kg)</label>
+          <input type="number" name="capacity_kg" class="form-control" value="7.5" step="0.5" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Machine</button>
+      </div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('machineSearch').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#machineTable tbody tr').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

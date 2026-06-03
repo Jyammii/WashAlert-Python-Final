@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block title %}Users — WashAlert{% endblock %}
+{% block page_title %}User Management{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+  <h4><i class="bi bi-people me-2 text-primary"></i>User Management</h4>
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addUserModal">
+    <i class="bi bi-person-plus me-1"></i> Add User
+  </button>
+</div>
+
+<!-- Role summary -->
+<div class="row g-3 mb-4">
+  {% for role, color, icon in [('admin','danger','shield-lock'),('staff','warning','person-badge'),('customer','primary','person')] %}
+  <div class="col-4">
+    <div class="card stat-card">
+      <div class="card-body d-flex align-items-center gap-3 py-3">
+        <div class="stat-icon" style="background:rgba(var(--bs-{{ color }}-rgb),0.15)">
+          <i class="bi bi-{{ icon }} text-{{ color }}"></i>
+        </div>
+        <div>
+          <div class="fs-5 fw-bold">{{ users | selectattr('role','equalto',role) | list | length }}</div>
+          <div class="text-muted" style="font-size:0.78rem">{{ role.title() }}s</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-header bg-white py-3">
+    <input type="text" class="form-control form-control-sm w-auto" id="userSearch" placeholder="Search users…">
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="userTable">
+        <thead class="table-light">
+          <tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td class="fw-semibold">{{ u.name }}</td>
+            <td>{{ u.email }}</td>
+            <td>{{ u.phone or '—' }}</td>
+            <td>
+              <span class="badge {% if u.role=='admin' %}bg-danger{% elif u.role=='staff' %}bg-warning text-dark{% else %}bg-primary{% endif %}">
+                {{ u.role.title() }}
+              </span>
+            </td>
+            <td><span class="badge status-{{ u.status }}">{{ u.status.title() }}</span></td>
+            <td>{{ u.created_at.strftime('%b %d, %Y') if u.created_at else '—' }}</td>
+            <td>
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editUserModal{{ u.id }}"><i class="bi bi-pencil"></i></button>
+                {% if u.id != session.user_id %}
+                <form method="POST" action="{{ url_for('delete_user', uid=u.id) }}" onsubmit="return confirm('Delete this user?')">
+                  <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+
+          <!-- Edit Modal -->
+          <div class="modal fade" id="editUserModal{{ u.id }}" tabindex="-1">
+            <div class="modal-dialog"><div class="modal-content">
+              <div class="modal-header"><h5 class="modal-title">Edit User — {{ u.name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+              <form method="POST" action="{{ url_for('edit_user', uid=u.id) }}">
+                <div class="modal-body">
+                  <div class="mb-3"><label class="form-label">Full Name</label><input type="text" name="name" class="form-control" value="{{ u.name }}" required></div>
+                  <div class="mb-3"><label class="form-label">Phone</label><input type="text" name="phone" class="form-control" value="{{ u.phone or '' }}"></div>
+                  <div class="mb-3">
+                    <label class="form-label">Role</label>
+                    <select name="role" class="form-select">
+                      {% for r in ['admin','staff','customer'] %}
+                      <option value="{{ r }}" {% if r==u.role %}selected{% endif %}>{{ r.title() }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                      {% for s in ['active','inactive','suspended'] %}
+                      <option value="{{ s }}" {% if s==u.status %}selected{% endif %}>{{ s.title() }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+              </form>
+            </div></div>
+          </div>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">No users found</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Add New User</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <form method="POST" action="{{ url_for('add_user') }}">
+      <div class="modal-body">
+        <div class="mb-3"><label class="form-label">Full Name</label><input type="text" name="name" class="form-control" required></div>
+        <div class="mb-3"><label class="form-label">Email</label><input type="email" name="email" class="form-control" required></div>
+        <div class="mb-3"><label class="form-label">Phone</label><input type="text" name="phone" class="form-control"></div>
+        <div class="mb-3">
+          <label class="form-label">Role</label>
+          <select name="role" class="form-select">
+            <option value="customer">Customer</option>
+            <option value="staff">Staff</option>
+            <option value="admin">Admin</option>
+          </select>
+        </div>
+        <div class="mb-3"><label class="form-label">Password</label><input type="password" name="password" class="form-control" required></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add User</button>
+      </div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('userSearch').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#userTable tbody tr:not([id])').forEach(row => {
+    if (row.querySelector('td')) row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

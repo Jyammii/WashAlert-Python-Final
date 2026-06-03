@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block title %}Inventory — WashAlert{% endblock %}
+{% block page_title %}Inventory Management{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+  <h4><i class="bi bi-box-seam me-2 text-primary"></i>Inventory Management</h4>
+  <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addItemModal">
+    <i class="bi bi-plus-lg me-1"></i> Add Item
+  </button>
+</div>
+
+<!-- Low stock banner -->
+{% set low_items = items | selectattr('quantity', 'le', items[0].reorder_level if items else 0) | list %}
+{% set low_count = items | selectattr('quantity', '<=', 'reorder_level') | list | length %}
+{% if items | selectattr('quantity') | list %}
+<div class="alert alert-warning d-flex align-items-center mb-3 py-2">
+  <i class="bi bi-exclamation-triangle me-2"></i>
+  <span>Items below reorder level are highlighted in red.</span>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header bg-white py-3">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h6 class="mb-0 fw-semibold">All Inventory Items</h6>
+      <input type="text" class="form-control form-control-sm w-auto" id="invSearch" placeholder="Search inventory…">
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="invTable">
+        <thead class="table-light">
+          <tr><th>Item</th><th>Category</th><th>Branch</th><th>Qty</th><th>Unit</th><th>Reorder At</th><th>Unit Price</th><th>Supplier</th><th>Last Restocked</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for item in items %}
+          <tr class="{% if item.quantity <= item.reorder_level %}table-danger{% endif %}">
+            <td class="fw-semibold">
+              {{ item.item_name }}
+              {% if item.quantity <= item.reorder_level %}
+              <span class="badge bg-danger ms-1" style="font-size:0.65rem">LOW</span>
+              {% endif %}
+            </td>
+            <td>{{ item.category.replace('_',' ').title() }}</td>
+            <td>{{ item.branch_name or '—' }}</td>
+            <td class="{% if item.quantity <= item.reorder_level %}low-stock{% endif %}">{{ item.quantity }}</td>
+            <td>{{ item.unit }}</td>
+            <td>{{ item.reorder_level }}</td>
+            <td>₱{{ "{:,.2f}".format(item.unit_price or 0) }}</td>
+            <td>{{ item.supplier or '—' }}</td>
+            <td>{{ item.last_restocked or '—' }}</td>
+            <td>
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editItemModal{{ item.id }}" title="Edit"><i class="bi bi-pencil"></i></button>
+                <form method="POST" action="{{ url_for('delete_inventory', iid=item.id) }}" onsubmit="return confirm('Delete this item?')">
+                  <button class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+                </form>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Edit Modal -->
+          <div class="modal fade" id="editItemModal{{ item.id }}" tabindex="-1">
+            <div class="modal-dialog"><div class="modal-content">
+              <div class="modal-header"><h5 class="modal-title">Edit — {{ item.item_name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+              <form method="POST" action="{{ url_for('edit_inventory', iid=item.id) }}">
+                <div class="modal-body">
+                  <div class="row g-3">
+                    <div class="col-12"><label class="form-label">Item Name</label><input type="text" name="item_name" class="form-control" value="{{ item.item_name }}" required></div>
+                    <div class="col-6">
+                      <label class="form-label">Category</label>
+                      <select name="category" class="form-select">
+                        {% for c in ['detergent','fabric_softener','bleach','supplies','equipment'] %}
+                        <option value="{{ c }}" {% if c==item.category %}selected{% endif %}>{{ c.replace('_',' ').title() }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                    <div class="col-6"><label class="form-label">Quantity</label><input type="number" name="quantity" class="form-control" value="{{ item.quantity }}" required></div>
+                    <div class="col-6"><label class="form-label">Unit</label><input type="text" name="unit" class="form-control" value="{{ item.unit }}"></div>
+                    <div class="col-6"><label class="form-label">Reorder Level</label><input type="number" name="reorder_level" class="form-control" value="{{ item.reorder_level }}"></div>
+                    <div class="col-6"><label class="form-label">Unit Price (₱)</label><input type="number" name="unit_price" class="form-control" value="{{ item.unit_price }}" step="0.01"></div>
+                    <div class="col-6"><label class="form-label">Supplier</label><input type="text" name="supplier" class="form-control" value="{{ item.supplier or '' }}"></div>
+                  </div>
+                </div>
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+              </form>
+            </div></div>
+          </div>
+          {% else %}
+          <tr><td colspan="10" class="text-center text-muted py-4">No inventory items found</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add Item Modal -->
+<div class="modal fade" id="addItemModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Add Inventory Item</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <form method="POST" action="{{ url_for('add_inventory') }}">
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label">Item Name</label><input type="text" name="item_name" class="form-control" placeholder="Ariel Detergent" required></div>
+          <div class="col-6">
+            <label class="form-label">Category</label>
+            <select name="category" class="form-select" required>
+              {% for c in ['detergent','fabric_softener','bleach','supplies','equipment'] %}
+              <option value="{{ c }}">{{ c.replace('_',' ').title() }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label">Branch</label>
+            <select name="branch_id" class="form-select" required>
+              {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-6"><label class="form-label">Quantity</label><input type="number" name="quantity" class="form-control" value="0" required></div>
+          <div class="col-6"><label class="form-label">Unit</label><input type="text" name="unit" class="form-control" placeholder="kg / liters / pieces"></div>
+          <div class="col-6"><label class="form-label">Reorder Level</label><input type="number" name="reorder_level" class="form-control" value="10"></div>
+          <div class="col-6"><label class="form-label">Unit Price (₱)</label><input type="number" name="unit_price" class="form-control" step="0.01" placeholder="0.00"></div>
+          <div class="col-12"><label class="form-label">Supplier</label><input type="text" name="supplier" class="form-control" placeholder="Supplier name"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Add Item</button>
+      </div>
+    </form>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('invSearch').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#invTable tbody tr:not(.modal)').forEach(row => {
+    if (row.querySelector('td')) row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

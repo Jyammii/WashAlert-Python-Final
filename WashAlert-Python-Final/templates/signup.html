@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Sign Up — WashAlert{% endblock %}
+{% block auth_content %}
+<div class="auth-wrapper">
+  <div class="auth-card" style="max-width:460px">
+    <div class="auth-logo">
+      <i class="bi bi-droplet-half text-white fs-3"></i>
+    </div>
+    <h4 class="text-center fw-bold mb-1">Create Account</h4>
+    <p class="text-center text-muted mb-4" style="font-size:0.9rem">Join WashAlert today</p>
+    <form method="POST">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Full Name</label>
+        <input type="text" name="name" class="form-control" placeholder="Juan Dela Cruz" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Email</label>
+        <input type="email" name="email" class="form-control" placeholder="juan@email.com" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Phone</label>
+        <input type="text" name="phone" class="form-control" placeholder="09XX-XXX-XXXX">
+      </div>
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Password</label>
+        <input type="password" name="password" class="form-control" placeholder="••••••••" required>
+      </div>
+      <div class="mb-4">
+        <label class="form-label fw-semibold">Confirm Password</label>
+        <input type="password" name="confirm_password" class="form-control" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Create Account</button>
+    </form>
+    <hr>
+    <p class="text-center text-muted mb-0" style="font-size:0.875rem">
+      Already have an account? <a href="{{ url_for('login') }}">Sign in</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}Profile — WashAlert{% endblock %}
+{% block page_title %}My Profile{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h4><i class="bi bi-person-circle me-2 text-primary"></i>My Profile</h4>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card text-center">
+      <div class="card-body py-5">
+        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle bg-primary text-white" style="width:80px;height:80px;font-size:2rem">
+          {{ user.name[0].upper() }}
+        </div>
+        <h5 class="fw-bold mb-1">{{ user.name }}</h5>
+        <p class="text-muted mb-2">{{ user.email }}</p>
+        <span class="badge {% if user.role=='admin' %}bg-danger{% elif user.role=='staff' %}bg-warning text-dark{% else %}bg-primary{% endif %} mb-3">
+          {{ user.role.title() }}
+        </span>
+        <div class="row text-center border-top pt-3 mt-1">
+          <div class="col-6 border-end">
+            <div class="fw-bold fs-5">{{ booking_count }}</div>
+            <div class="text-muted" style="font-size:0.78rem">Bookings</div>
+          </div>
+          <div class="col-6">
+            <div class="fw-bold fs-5">
+              <span class="badge status-{{ user.status }}">{{ user.status.title() }}</span>
+            </div>
+            <div class="text-muted" style="font-size:0.78rem">Status</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="card mb-4">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-semibold"><i class="bi bi-pencil me-2"></i>Edit Profile</h6>
+      </div>
+      <div class="card-body">
+        <form method="POST">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Full Name</label>
+              <input type="text" name="name" class="form-control" value="{{ user.name }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Phone Number</label>
+              <input type="text" name="phone" class="form-control" value="{{ user.phone or '' }}" placeholder="09XX-XXX-XXXX">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Email <small class="text-muted">(read-only)</small></label>
+              <input type="email" class="form-control" value="{{ user.email }}" disabled>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Member Since</label>
+              <input type="text" class="form-control" value="{{ user.created_at.strftime('%B %d, %Y') if user.created_at else '—' }}" disabled>
+            </div>
+          </div>
+          <hr>
+          <h6 class="fw-semibold mb-3">Change Password <small class="text-muted fw-normal">(leave blank to keep current)</small></h6>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label">Current Password</label>
+              <input type="password" name="current_password" class="form-control">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">New Password</label>
+              <input type="password" name="new_password" class="form-control">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Confirm New Password</label>
+              <input type="password" name="confirm_new" class="form-control">
+            </div>
+          </div>
+          <div class="mt-4">
+            <button type="submit" class="btn btn-primary px-4"><i class="bi bi-save me-1"></i>Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
